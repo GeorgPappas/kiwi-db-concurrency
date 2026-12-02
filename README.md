@@ -1,2 +1,32 @@
-# kiwi-db-concurrency
-Multithreaded concurrency support (POSIX Mutex &amp; Read-Write Locks) and concurrent benchmarking for the Kiwi LSM-tree key-value storage engine in C.
+# Kiwi DB – Πολυνηματικός Συγχρονισμός & Concurrent Benchmark
+
+Υλοποίηση μηχανισμών συγχρονισμού (**POSIX Mutex** & **Read-Write Locks**) και πολυνηματικού benchmark πάνω στη μηχανή αποθήκευσης key-value **Kiwi** (LSM-tree / MemTable + SSTables) σε γλώσσα C.
+
+> **Σημείωση:** Το αποθετήριο περιλαμβάνει τα τροποποιημένα/νέα αρχεία πηγαίου κώδικα (`engine/`, `bench/`) καθώς και την αναλυτική αναφορά (`Report1.pdf`) στο πλαίσιο της 1ης Εργασίας του μαθήματος **Λειτουργικά Συστήματα (ΜΥΥ 601)**.
+
+---
+
+## Τι υλοποιήθηκε
+
+1. **Ανάλυση Υφιστάμενης Αρχιτεκτονικής:** Εντοπισμός του παρασκηνιακού νήματος συγχώνευσης (`merge_thread`), των εσωτερικών κλειδαριών (`skiplist`, `sst->lock`, `cv_lock`, `immutable_lock`) και ιχνηλάτηση της ροής `db_add` / `db_get` με χρήση `gdb`.
+2. **Αμοιβαίος Αποκλεισμός (Mutex):** Προστασία των `db_add` και `db_get` με `pthread_mutex_t` και ενιαίο σημείο εξόδου (αποφυγή deadlocks). *(Ο κώδικας του 2ου μέρους διατηρείται σε σχόλια στα `db.h` και `db.c` ώστε να είναι άμεσα εκτελέσιμο το 3ο μέρος.)*
+3. **Κλειδαριές Αναγνωστών-Γραφέων (RWLock):** Αναβάθμιση σε `pthread_rwlock_t` (`pthread_rwlock_rdlock` στην `db_get` για ταυτόχρονες αναγνώσεις και `pthread_rwlock_wrlock` στην `db_add` για αποκλειστικές εγγραφές), με ενεργοποίηση της μακροεντολής `_GNU_SOURCE`.
+4. **Πολυνηματικό Benchmark (`concurrent`):** Επέκταση του `kiwi-bench` με υποστήριξη πολλαπλών νημάτων (`pthread_create` / `pthread_join`), παραμετροποιήσιμο ποσοστό αναγνώσεων/εγγραφών και thread-safe παραγωγή τυχαίων κλειδιών (`rand_r`).
+5. **Αξιολόγηση Απόδοσης:** Συγκριτικές μετρήσεις (OPS/sec & συνολικός χρόνος εκτέλεσης) μεταξύ αρχικής υλοποίησης, Mutex και RWLock (αναλυτικοί πίνακες και γραφήματα στο `Report1.pdf`).
+
+---
+
+## Δομή Αποθετηρίου
+
+```text
+├── bench/
+│   ├── bench.c      # Parsing ορισμάτων CLI & δρομολόγηση της εντολής concurrent
+│   ├── bench.h      # Δηλώσεις συναρτήσεων benchmark
+│   └── kiwi.c       # Υλοποίηση thread_worker & _concurrent_test
+├── engine/
+│   ├── db.c         # Υλοποίηση συγχρονισμού (Mutex / RWLock) στις db_add & db_get
+│   ├── db.h         # Ορισμός struct DB με pthread_rwlock_t
+│   ├── memtable.c   # Προσθήκη _GNU_SOURCE για υποστήριξη POSIX rwlock
+│   └── sst.c        # Προσθήκη _GNU_SOURCE για υποστήριξη POSIX rwlock
+├── Report1.pdf      # Αναλυτική τεκμηρίωση, μετρήσεις και γραφήματα απόδοσης
+└── README.md
